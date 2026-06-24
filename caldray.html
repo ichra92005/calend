@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendar Day Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: linear-gradient(135deg, #1a0533 0%, #0d1b4b 50%, #0a2e1a 100%);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    overflow-x: hidden;
+  }
+
+  .title {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 1rem;
+  }
+
+  .date-display {
+    font-size: 2.4rem;
+    font-weight: 300;
+    letter-spacing: -0.5px;
+    text-align: center;
+    margin-bottom: 2.5rem;
+    background: linear-gradient(90deg, #ff6fd8, #a78bfa, #60d0ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .stats {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat-box {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 0.6rem 1.1rem;
+    text-align: center;
+    min-width: 90px;
+  }
+  .stat-box .slabel { font-size: 0.65rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.1em; }
+  .stat-box .sval { font-size: 1.4rem; font-weight: 700; color: #fff; }
+  .stat-box.correct-box .sval { color: #4ade80; }
+  .stat-box.wrong-box .sval { color: #f87171; }
+  .stat-box.streak-box .sval { color: #fbbf24; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 1.5rem;
+  }
+
+  .day-btn {
+    border: none;
+    border-radius: 14px;
+    padding: 1.3rem 0.5rem 1.1rem;
+    color: #fff;
+    cursor: pointer;
+    transition: filter 0.12s, transform 0.08s, opacity 0.15s, box-shadow 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .day-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0);
+    transition: background 0.12s;
+    border-radius: 14px;
+  }
+  .day-btn:hover:not(:disabled)::after { background: rgba(255,255,255,0.12); }
+  .day-btn:active:not(:disabled) { transform: scale(0.94); }
+
+  .day-btn[data-day="0"] { background: linear-gradient(145deg, #f97316, #ef4444); }
+  .day-btn[data-day="1"] { background: linear-gradient(145deg, #f59e0b, #eab308); }
+  .day-btn[data-day="2"] { background: linear-gradient(145deg, #22c55e, #16a34a); }
+  .day-btn[data-day="3"] { background: linear-gradient(145deg, #06b6d4, #3b82f6); }
+  .day-btn[data-day="4"] { background: linear-gradient(145deg, #8b5cf6, #6d28d9); }
+  .day-btn[data-day="5"] { background: linear-gradient(145deg, #ec4899, #db2777); }
+  .day-btn[data-day="6"] { background: linear-gradient(145deg, #14b8a6, #0d9488); }
+  .day-btn[data-day="refresh"] { background: linear-gradient(145deg, #475569, #334155); }
+
+  .day-btn .num {
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .day-btn .lbl {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.85;
+  }
+
+  .day-btn:disabled { cursor: default; opacity: 0.35; }
+  .day-btn.correct { opacity: 1 !important; box-shadow: 0 0 0 3px #fff, 0 0 30px rgba(255,255,255,0.5); filter: brightness(1.25); animation: popIn 0.3s cubic-bezier(.36,2,.6,1); }
+  .day-btn.wrong   { opacity: 1 !important; filter: brightness(0.4) saturate(0.2); box-shadow: 0 0 0 3px #ef4444; animation: shake 0.4s ease; }
+  .day-btn.reveal  { opacity: 1 !important; box-shadow: 0 0 0 3px #4ade80, 0 0 20px rgba(74,222,128,0.4); filter: brightness(1.2); }
+
+  @keyframes popIn {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.18); }
+    70%  { transform: scale(0.95); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-8px); }
+    40%     { transform: translateX(8px); }
+    60%     { transform: translateX(-6px); }
+    80%     { transform: translateX(6px); }
+  }
+
+  /* Overlay feedback */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .overlay.show { display: flex; }
+
+  /* Celebration */
+  .celebrate-msg {
+    font-size: 5rem;
+    animation: bounceIn 0.5s cubic-bezier(.36,2,.6,1);
+  }
+  .celebrate-text {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #4ade80;
+    text-shadow: 0 0 20px rgba(74,222,128,0.8);
+    animation: bounceIn 0.5s 0.1s both cubic-bezier(.36,2,.6,1);
+  }
+  @keyframes bounceIn {
+    0%   { transform: scale(0); opacity: 0; }
+    60%  { transform: scale(1.2); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+
+  /* Wrong overlay */
+  .wrong-overlay {
+    background: rgba(0,0,0,0.55);
+    pointer-events: all;
+    cursor: pointer;
+  }
+  .wrong-msg { font-size: 5rem; animation: dropIn 0.4s cubic-bezier(.36,2,.6,1); }
+  .wrong-text {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #f87171;
+    text-shadow: 0 0 20px rgba(248,113,113,0.8);
+    margin-top: 0.5rem;
+    animation: dropIn 0.4s 0.1s both;
+  }
+  .wrong-sub {
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.5);
+    margin-top: 0.5rem;
+    animation: dropIn 0.4s 0.2s both;
+  }
+  @keyframes dropIn {
+    0%   { transform: translateY(-30px) scale(0.8); opacity: 0; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  /* Confetti canvas */
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 99; }
+
+  .feedback {
+    font-size: 0.9rem;
+    min-height: 1.4rem;
+    margin-bottom: 0.8rem;
+    text-align: center;
+    color: rgba(255,255,255,0.3);
+  }
+
+  .refresh-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px;
+    color: rgba(255,255,255,0.7);
+    padding: 0.65rem 2rem;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+    letter-spacing: 0.04em;
+  }
+  .refresh-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+</style>
+</head>
+<body>
+
+<canvas id="confetti"></canvas>
+
+<!-- Celebrate overlay -->
+<div class="overlay" id="celebrate-overlay">
+  <div class="celebrate-msg">🎉</div>
+  <div class="celebrate-text" id="celebrate-text">Correct!</div>
+</div>
+
+<!-- Wrong overlay (clickable to skip) -->
+<div class="overlay wrong-overlay" id="wrong-overlay" onclick="newDate()">
+  <div class="wrong-msg">😢</div>
+  <div class="wrong-text" id="wrong-text">Wrong!</div>
+  <div class="wrong-sub">Tap anywhere to continue →</div>
+</div>
+
+<p class="title">What day of the week?</p>
+<div class="date-display" id="date-display">—</div>
+
+<div class="stats">
+  <div class="stat-box correct-box"><div class="slabel">✓ Correct</div><div class="sval" id="total-correct">0</div></div>
+  <div class="stat-box wrong-box"><div class="slabel">✗ Wrong</div><div class="sval" id="total-wrong">0</div></div>
+  <div class="stat-box streak-box"><div class="slabel">🔥 Streak</div><div class="sval" id="streak">0</div></div>
+  <div class="stat-box"><div class="slabel">⭐ Best</div><div class="sval" id="best">0</div></div>
+</div>
+
+<div class="grid" id="btn-grid"></div>
+<div class="feedback" id="feedback">Pick the day number</div>
+<button class="refresh-btn" onclick="resetAll()">↻ Reset all stats</button>
+
+<script>
+const DAYS   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let correct = 0, streak = 0, best = 0, answered = false;
+let totalCorrect = 0, totalWrong = 0;
+
+/* ---- Confetti ---- */
+const canvas = document.getElementById('confetti');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function spawnConfetti() {
+  const colors = ['#ff6fd8','#a78bfa','#60d0ff','#4ade80','#fbbf24','#f97316','#ec4899'];
+  for (let i = 0; i < 120; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: -20,
+      r: 4 + Math.random() * 6,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vx: (Math.random() - 0.5) * 6,
+      vy: 3 + Math.random() * 5,
+      rot: Math.random() * 360,
+      rspeed: (Math.random() - 0.5) * 8,
+      life: 1
+    });
+  }
+}
+
+function animateConfetti() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(p => p.life > 0.01);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.12;
+    p.rot += p.rspeed;
+    p.life -= 0.012;
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot * Math.PI / 180);
+    ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.6);
+    ctx.restore();
+  });
+  if (particles.length > 0) requestAnimationFrame(animateConfetti);
+}
+
+/* ---- Quiz logic ---- */
+function getDow(y, m, d) { return new Date(y, m, d).getDay(); }
+
+function randomDate() {
+  const y = 1900 + Math.floor(Math.random() * 200);
+  const m = Math.floor(Math.random() * 12);
+  const d = 1 + Math.floor(Math.random() * new Date(y, m + 1, 0).getDate());
+  return { y, m, d };
+}
+
+function newDate() {
+  answered = false;
+  const { y, m, d } = randomDate();
+  correct = getDow(y, m, d);
+  document.getElementById('date-display').textContent = `${MONTHS[m]} ${d}, ${y}`;
+  document.getElementById('feedback').textContent = 'Pick the day number';
+  document.getElementById('celebrate-overlay').classList.remove('show');
+  document.getElementById('wrong-overlay').classList.remove('show');
+  document.querySelectorAll('.day-btn').forEach(btn => {
+    btn.classList.remove('correct', 'wrong', 'reveal');
+    btn.disabled = false;
+  });
+}
+
+function resetAll() {
+  streak = 0; best = 0; totalCorrect = 0; totalWrong = 0;
+  document.getElementById('streak').textContent = '0';
+  document.getElementById('best').textContent = '0';
+  document.getElementById('total-correct').textContent = '0';
+  document.getElementById('total-wrong').textContent = '0';
+  newDate();
+}
+
+function guess(idx, btn) {
+  if (answered) return;
+  answered = true;
+  document.querySelectorAll('.day-btn').forEach(b => b.disabled = true);
+
+  if (idx === correct) {
+    btn.classList.add('correct');
+    streak++;
+    totalCorrect++;
+    if (streak > best) best = streak;
+
+    document.getElementById('total-correct').textContent = totalCorrect;
+    document.getElementById('streak').textContent = streak;
+    document.getElementById('best').textContent = best;
+
+    // Celebrate
+    document.getElementById('celebrate-text').textContent = '🎊 Correct! +1';
+    document.getElementById('celebrate-overlay').classList.add('show');
+    spawnConfetti();
+    animateConfetti();
+    setTimeout(() => {
+      document.getElementById('celebrate-overlay').classList.remove('show');
+      newDate();
+    }, 1800);
+
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('.day-btn')[correct].classList.add('reveal');
+    streak = 0;
+    totalWrong++;
+
+    document.getElementById('total-wrong').textContent = totalWrong;
+    document.getElementById('streak').textContent = '0';
+    document.getElementById('wrong-text').textContent =
+      `It was ${correct + 1} — ${DAYS[correct]}`;
+    document.getElementById('wrong-overlay').classList.add('show');
+  }
+}
+
+/* ---- Build grid ---- */
+const grid = document.getElementById('btn-grid');
+DAYS.forEach((name, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'day-btn';
+  btn.dataset.day = i;
+  btn.innerHTML = `<span class="num">${i + 1}</span><span class="lbl">${name}</span>`;
+  btn.onclick = () => guess(i, btn);
+  grid.appendChild(btn);
+});
+
+const refreshCell = document.createElement('button');
+refreshCell.className = 'day-btn';
+refreshCell.dataset.day = 'refresh';
+refreshCell.innerHTML = `<span class="num">↻</span><span class="lbl">Refresh</span>`;
+refreshCell.onclick = resetAll;
+grid.appendChild(refreshCell);
+
+newDate();
+</script>
+</body>
+</html>
